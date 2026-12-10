@@ -25,9 +25,10 @@ public static class RemoveCustomerDataFunction
             input,
             context,
             new SqlConnectionFactory(LambdaConfiguration.Build()),
-            new SqlRecordUpdateCleanupRepository("spgInactiveCustomerData", "spdInactiveCustomerData", "Customers"),
-            new SqlRecordUpdateCleanupRepository("spgInactiveParticipantData", "spdInactiveParticipantData", "Participants"),
-            new SqlRecordUpdateCleanupRepository("spgInactiveLabUsers", "spdInactiveLabUsers", "Lab users"),
+            new RemoveCustomerDataRepositories(
+                new SqlRecordUpdateCleanupRepository("spgInactiveCustomerData", "spdInactiveCustomerData", "Customers"),
+                new SqlRecordUpdateCleanupRepository("spgInactiveParticipantData", "spdInactiveParticipantData", "Participants"),
+                new SqlRecordUpdateCleanupRepository("spgInactiveLabUsers", "spdInactiveLabUsers", "Lab users")),
             new SqlAuditLogger());
 
     // Internal overload lets tests inject fakes for every collaborator that would otherwise need a
@@ -38,9 +39,7 @@ public static class RemoveCustomerDataFunction
         CleanupInvocationRequest? input,
         ILambdaContext context,
         IDbConnectionFactory connectionFactory,
-        IBatchCleanupRepository<RecordToUpdate> customerRepository,
-        IBatchCleanupRepository<RecordToUpdate> participantRepository,
-        IBatchCleanupRepository<RecordToUpdate> labUserRepository,
+        RemoveCustomerDataRepositories repositories,
         IAuditLogger auditLogger,
         TimeSpan? timeBudget = null) =>
         LambdaLogging.InvokeAsync(nameof(RemoveCustomerDataFunction), context, async () =>
@@ -60,9 +59,9 @@ public static class RemoveCustomerDataFunction
 
             (string Label, IBatchCleanupRepository<RecordToUpdate> Repository)[] passes =
             [
-                ("Customers", customerRepository),
-                ("Participants", participantRepository),
-                ("Lab users", labUserRepository)
+                ("Customers", repositories.Customers),
+                ("Participants", repositories.Participants),
+                ("Lab users", repositories.LabUsers)
             ];
 
             var results = new List<CleanupRunResult>(passes.Length);

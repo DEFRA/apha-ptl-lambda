@@ -35,6 +35,11 @@ public class FunctionTests
 
     private static FakeBatchCleanupRepository<RecordToUpdate> Repository(List<RecordToUpdate> batch) => new([batch]);
 
+    private static RemoveCustomerDataRepositories Repositories(
+        IBatchCleanupRepository<RecordToUpdate> customers,
+        IBatchCleanupRepository<RecordToUpdate> participants,
+        IBatchCleanupRepository<RecordToUpdate> labUsers) => new(customers, participants, labUsers);
+
     [Fact]
     public async Task FunctionHandler_CleansAllThreePasses_OnDefaultScheduledInvocation()
     {
@@ -42,7 +47,8 @@ public class FunctionTests
         var context = new TestLambdaContext();
 
         var result = await RemoveCustomerDataFunction.FunctionHandler(
-            input: null, context, connectionFactory, Repository(CustomerBatch()), Repository(ParticipantBatch()), Repository(LabUserBatch()),
+            input: null, context, connectionFactory,
+            Repositories(Repository(CustomerBatch()), Repository(ParticipantBatch()), Repository(LabUserBatch())),
             new FakeAuditLogger());
 
         Assert.Equal("RemoveCustomerData", result.Service);
@@ -60,7 +66,7 @@ public class FunctionTests
 
         var result = await RemoveCustomerDataFunction.FunctionHandler(
             new CleanupInvocationRequest(DryRun: true), context, connectionFactory,
-            Repository(CustomerBatch()), Repository(ParticipantBatch()), Repository(LabUserBatch()), new FakeAuditLogger());
+            Repositories(Repository(CustomerBatch()), Repository(ParticipantBatch()), Repository(LabUserBatch())), new FakeAuditLogger());
 
         Assert.Equal("Completed", result.Status);
         Assert.StartsWith("[DRY RUN] identified 3 record(s)", result.Message, StringComparison.Ordinal);
@@ -76,9 +82,10 @@ public class FunctionTests
         await Assert.ThrowsAsync<LambdaInvocationException>(
             () => RemoveCustomerDataFunction.FunctionHandler(
                 input: null, context, connectionFactory,
-                new FakeBatchCleanupRepository<RecordToUpdate>([]),
-                new FakeBatchCleanupRepository<RecordToUpdate>([]),
-                new FakeBatchCleanupRepository<RecordToUpdate>([]),
+                Repositories(
+                    new FakeBatchCleanupRepository<RecordToUpdate>([]),
+                    new FakeBatchCleanupRepository<RecordToUpdate>([]),
+                    new FakeBatchCleanupRepository<RecordToUpdate>([])),
                 new FakeAuditLogger()));
     }
 
@@ -93,7 +100,8 @@ public class FunctionTests
         // Pass 1 starts inside the 300ms budget but takes 400ms, so by the time the later passes start the one shared
         // budget is spent. Had each pass been given its own 300ms, passes 2 and 3 would each fetch a batch.
         var result = await RemoveCustomerDataFunction.FunctionHandler(
-            input: null, new TestLambdaContext(), new FakeDbConnectionFactory(), customerRepository, participantRepository, labUserRepository,
+            input: null, new TestLambdaContext(), new FakeDbConnectionFactory(),
+            Repositories(customerRepository, participantRepository, labUserRepository),
             auditLogger, timeBudget: TimeSpan.FromMilliseconds(300));
 
         Assert.Equal(1, customerRepository.GetBatchCallCount);
@@ -129,7 +137,7 @@ public class FunctionTests
 
         await RemoveCustomerDataFunction.FunctionHandler(
             input: null, new TestLambdaContext(), new FakeDbConnectionFactory(),
-            Repository(CustomerBatch()), Repository(ParticipantBatch()), Repository(LabUserBatch()), auditLogger);
+            Repositories(Repository(CustomerBatch()), Repository(ParticipantBatch()), Repository(LabUserBatch())), auditLogger);
 
         Assert.Contains(auditLogger.Entries, e => e.Message == "Starting Remove Customer Data Service (Customers) cleanup process");
         Assert.Contains(auditLogger.Entries, e => e.Message == "Starting Remove Customer Data Service (Participants) cleanup process");
@@ -146,7 +154,7 @@ public class FunctionTests
 
         await RemoveCustomerDataFunction.FunctionHandler(
             input: null, new TestLambdaContext(), new FakeDbConnectionFactory(),
-            Repository(customers), Repository(participants), Repository(labUsers), auditLogger);
+            Repositories(Repository(customers), Repository(participants), Repository(labUsers)), auditLogger);
 
         AssertIdsAudited(auditLogger, "Customers", customers[0].Id);
         AssertIdsAudited(auditLogger, "Participants", participants[0].Id);
@@ -169,7 +177,8 @@ public class FunctionTests
 
         await Assert.ThrowsAsync<LambdaInvocationException>(
             () => RemoveCustomerDataFunction.FunctionHandler(
-                input: null, context, connectionFactory, customerRepository, participantRepository, labUserRepository, new FakeAuditLogger()));
+                input: null, context, connectionFactory,
+                Repositories(customerRepository, participantRepository, labUserRepository), new FakeAuditLogger()));
 
         Assert.True(connectionFactory.LastConnection!.Transactions[0].RolledBack);
         Assert.Equal(0, participantRepository.GetBatchCallCount);
