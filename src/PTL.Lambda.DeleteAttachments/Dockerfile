@@ -28,7 +28,7 @@ WORKDIR /var/task
 # release the image was built from, so --releasever=latest is needed to pick up fixed packages.
 # The image's dnf is microdnf, which has no --security option, so everything is upgraded.
 RUN dnf upgrade -y --releasever=latest \
-    && dnf install -y --releasever=latest libicu \
+    && dnf install -y --releasever=latest libicu tzdata \
     && dnf clean all
 
 COPY --from=build /app/publish .

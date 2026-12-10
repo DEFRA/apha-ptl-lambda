@@ -11,3 +11,15 @@ public enum LegacyServiceType
     RemoveCustomerDataService = 2,
     DeleteAttachmentsService = 3
 }
+
+public static class LegacyServiceTypeExtensions
+{
+    /// <summary>The legacy ServiceTypeEnum [Display(Name)] text, used in audit messages so they read exactly as before.</summary>
+    public static string GetDisplayName(this LegacyServiceType serviceType) => serviceType switch
+    {
+        LegacyServiceType.DeleteConsultantService => "Delete Consultant Service",
+        LegacyServiceType.RemoveCustomerDataService => "Remove Customer Data Service",
+        LegacyServiceType.DeleteAttachmentsService => "Delete Attachments Service",
+        _ => serviceType.ToString()
+    };
+}

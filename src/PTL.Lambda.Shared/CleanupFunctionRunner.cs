@@ -25,7 +25,8 @@ public static class CleanupFunctionRunner
         using var connection = connectionFactory.CreateConnection();
         connection.Open();
 
-        var engine = new BatchCleanupEngine<TRecord>(descriptor.CleanupName, descriptor.ServiceType, repository, auditLogger);
+        // The engine's label appears in every audit message; use the legacy display name so entries read as they did before.
+        var engine = new BatchCleanupEngine<TRecord>(descriptor.ServiceType.GetDisplayName(), descriptor.ServiceType, repository, auditLogger);
         var result = await engine.RunAsync(connection, request.BatchSize, request.DryRun, request.TestDate)
             .ConfigureAwait(false);
 
