@@ -56,8 +56,8 @@ public sealed class SqlConsultantCleanupRepository : IBatchCleanupRepository<Con
 
         return new Dictionary<string, int>(StringComparer.Ordinal)
         {
-            [nameof(ConsultantType.Internal)] = parameters.Get<int>("InternalDeletedCount"),
-            [nameof(ConsultantType.External)] = parameters.Get<int>("ExternalDeletedCount")
+            [ConsultantType.Internal.ToCategory()] = parameters.Get<int>("InternalDeletedCount"),
+            [ConsultantType.External.ToCategory()] = parameters.Get<int>("ExternalDeletedCount")
         };
     }
 

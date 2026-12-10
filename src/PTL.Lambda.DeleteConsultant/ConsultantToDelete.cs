@@ -12,5 +12,5 @@ public sealed class ConsultantToDelete : ICleanupRecord
     public ConsultantType ConsultantType { get; init; }
 
     public DateTime InactiveSince => InactiveDate;
-    public string Category => ConsultantType.ToString();
+    public string Category => ConsultantType.ToCategory();
 }

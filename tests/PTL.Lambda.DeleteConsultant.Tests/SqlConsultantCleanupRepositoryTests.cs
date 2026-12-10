@@ -2,6 +2,12 @@ namespace PTL.Lambda.DeleteConsultant.Tests;
 
 public class SqlConsultantCleanupRepositoryTests
 {
+    [Theory]
+    [InlineData(ConsultantType.Internal, "Internal consultants")]
+    [InlineData(ConsultantType.External, "External consultants")]
+    public void Category_UsesTheLegacyResultKeys(ConsultantType type, string expected) =>
+        Assert.Equal(expected, new ConsultantToDelete { ConsultantType = type }.Category);
+
     [Fact]
     public void SplitByConsultantType_SeparatesInternalAndExternalIds()
     {
