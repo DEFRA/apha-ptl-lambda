@@ -2,6 +2,13 @@ namespace PTL.Lambda.RemoveCustomerData.Tests;
 
 public class SqlRecordUpdateCleanupRepositoryTests
 {
+    [Theory]
+    [InlineData(RecordType.Customer, "Customers")]
+    [InlineData(RecordType.Participant, "Participants")]
+    [InlineData(RecordType.LabUser, "Lab users")]
+    public void Category_UsesTheLegacyResultKeys_SoDryRunAndLiveRunsAgree(RecordType type, string expected) =>
+        Assert.Equal(expected, new RecordToUpdate { Type = type }.Category);
+
     [Fact]
     public void ExtractIds_ReturnsEachRecordsId_InOrder()
     {

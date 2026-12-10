@@ -24,11 +24,12 @@ WORKDIR /var/task
 
 # Microsoft.Data.SqlClient requires ICU and throws NotSupportedException under
 # InvariantGlobalization - al2023's minimal image has no ICU package by default.
+# tzdata provides Europe/London for UkClock (UK-local reference date and audit timestamps).
 # The base image lags behind the Amazon Linux security repository, and al2023 pins dnf to the
 # release the image was built from, so --releasever=latest is needed to pick up fixed packages.
 # The image's dnf is microdnf, which has no --security option, so everything is upgraded.
 RUN dnf upgrade -y --releasever=latest \
-    && dnf install -y --releasever=latest libicu \
+    && dnf install -y --releasever=latest libicu tzdata \
     && dnf clean all
 
 COPY --from=build /app/publish .

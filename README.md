@@ -9,15 +9,18 @@ processing, deployed as containerised images triggered by Amazon EventBridge.
 |---|---|---|
 | `PTL.Lambda.DeleteAttachments` | Deletes expired internal/published result attachments | Migrated |
 | `PTL.Lambda.DeleteConsultant` | Removes consultant records that are no longer required | Migrated |
-| `PTL.Lambda.RemoveCustomerData` | GDPR-compliant scheduled customer data cleanup (anonymization, not deletion) | Migrated |
+| `PTL.Lambda.RemoveCustomerData` | GDPR-compliant scheduled data retention: anonymizes customers and participants, deletes lab users, once inactive for 7 years | Migrated |
 | `PTL.Lambda.Shared` | Shared DB connection factory, startup config checks, Lambda config bootstrap, and the generic `BatchCleanupEngine` all cleanup functions run on | - |
 
 Each migrated function wires a `BatchCleanupEngine<TRecord>` (paging, dry-run reporting, transaction
 commit/rollback, an elapsed-time deferral guard, and audit logging) together with its own
 `IBatchCleanupRepository<TRecord>` implementation (the stored-procedure calls ported verbatim from
-the legacy Windows Service). `PTL.Lambda.RemoveCustomerData` runs two passes - Customers then
-Participants - via two configured instances of the same repository, 300ms apart, matching the
-legacy service's deliberate pause.
+the legacy Windows Service). `PTL.Lambda.RemoveCustomerData` runs three passes - Customers, Participants,
+then Lab users (new in the migrated platform; needs `PTL.Database` scripts 0018 and 0019 on the target
+database) - via three configured instances of the same repository, 300ms apart, matching the
+legacy service's deliberate pause. The passes share one time budget for the whole invocation, and every
+live batch's record IDs are written to the audit table (`tblDeletionLog`) before it is applied.
+A dry-run lists every record it identified in the audit table, in chunks of 500 per row.
 
 ## Prerequisites
 

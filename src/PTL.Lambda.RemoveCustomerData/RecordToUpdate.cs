@@ -15,5 +15,14 @@ public sealed class RecordToUpdate : ICleanupRecord
     public string Identifier { get; init; } = string.Empty;
 
     public DateTime InactiveSince => InactiveDate;
-    public string Category => Type.ToString();
+
+    // Legacy result keys ("Customers"/"Participants") plus "Lab users". Used for dry-run counts too, so dry-run and live
+    // runs report under the same keys - SqlRecordUpdateCleanupRepository reports the same strings for live runs.
+    public string Category => Type switch
+    {
+        RecordType.Customer => "Customers",
+        RecordType.Participant => "Participants",
+        RecordType.LabUser => "Lab users",
+        _ => Type.ToString()
+    };
 }

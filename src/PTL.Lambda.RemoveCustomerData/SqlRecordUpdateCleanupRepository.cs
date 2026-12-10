@@ -7,12 +7,14 @@ namespace PTL.Lambda.RemoveCustomerData;
 
 /// <summary>
 /// Real stored-procedure calls ported from RemoveCustomerDataService.ProcessRecords
-/// (proficiency-testing-2026-08-17/ProficiencyTestingRemoveCustomerDataService). This is an
-/// anonymization (UPDATE, blanks PII columns), not a deletion - the row itself is kept.
+/// (proficiency-testing-2026-08-17/ProficiencyTestingRemoveCustomerDataService). Customers and
+/// participants are anonymized (UPDATE, blanks PII columns - the row is kept); lab users, new in the
+/// migrated platform, are deleted by their procedure - the Lambda code is the same either way.
 /// One instance is configured per pass (Customer: spgInactiveCustomerData/spdInactiveCustomerData,
-/// Participant: spgInactiveParticipantData/spdInactiveParticipantData) since both passes share the
-/// identical single-@Ids/@UpdatedCount shape - only the proc names and result category differ,
-/// so a single configurable class replaces what would otherwise be two near-identical copies.
+/// Participant: spgInactiveParticipantData/spdInactiveParticipantData, Lab users:
+/// spgInactiveLabUsers/spdInactiveLabUsers) since all passes share the identical
+/// single-@Ids/@UpdatedCount shape - only the proc names and result category differ,
+/// so a single configurable class replaces what would otherwise be near-identical copies.
 /// </summary>
 public sealed class SqlRecordUpdateCleanupRepository(string getProcedureName, string applyProcedureName, string category)
     : IBatchCleanupRepository<RecordToUpdate>
