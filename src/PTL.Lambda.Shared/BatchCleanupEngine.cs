@@ -124,12 +124,7 @@ public sealed class BatchCleanupEngine<TRecord> where TRecord : ICleanupRecord
             if (stopwatch.Elapsed >= _timeBudget)
             {
                 deferredRemainingWork = true;
-                await LogAsync(
-                    connection,
-                    $"Stopping {_cleanupName} early after {stopwatch.Elapsed.TotalMinutes:N1} minutes; " +
-                    "remaining records are deferred to the next scheduled invocation.",
-                    AuditLogLevel.Warning,
-                    cancellationToken).ConfigureAwait(false);
+                await LogDeferredAsync(connection, stopwatch.Elapsed, cancellationToken).ConfigureAwait(false);
                 break;
             }
 
@@ -141,23 +136,7 @@ public sealed class BatchCleanupEngine<TRecord> where TRecord : ICleanupRecord
                 break;
             }
 
-            if (dryRun)
-            {
-                await LogDryRunDetailAsync(connection, batch, referenceDate, cancellationToken).ConfigureAwait(false);
-                await LogRecordIdsAsync(connection, batch, "IDs identified (DRY RUN)", cancellationToken).ConfigureAwait(false);
-                AddCounts(counts, batch.GroupBy(r => r.Category, StringComparer.Ordinal).ToDictionary(g => g.Key, g => g.Count(), StringComparer.Ordinal));
-            }
-            else
-            {
-                // Written before the apply so the record of what was attempted exists even if the apply fails.
-                if (_auditRecordIds)
-                {
-                    await LogRecordIdsAsync(connection, batch, "IDs being processed", cancellationToken).ConfigureAwait(false);
-                }
-
-                var applied = await ApplyBatchWithTransactionAsync(connection, batch, cancellationToken).ConfigureAwait(false);
-                AddCounts(counts, applied);
-            }
+            AddCounts(counts, await ProcessBatchAsync(connection, batch, dryRun, referenceDate, cancellationToken).ConfigureAwait(false));
 
             foreach (var record in batch)
             {
@@ -174,6 +153,34 @@ public sealed class BatchCleanupEngine<TRecord> where TRecord : ICleanupRecord
 
         return new CleanupRunResult(counts, totalProcessed, stopwatch.Elapsed, deferredRemainingWork);
     }
+
+    /// <summary>Dry-run: report what was found and change nothing. Live: apply the batch in its own transaction.</summary>
+    private async Task<IReadOnlyDictionary<string, int>> ProcessBatchAsync(
+        IDbConnection connection, IReadOnlyList<TRecord> batch, bool dryRun, DateTime referenceDate, CancellationToken cancellationToken)
+    {
+        if (dryRun)
+        {
+            await LogDryRunDetailAsync(connection, batch, referenceDate, cancellationToken).ConfigureAwait(false);
+            await LogRecordIdsAsync(connection, batch, "IDs identified (DRY RUN)", cancellationToken).ConfigureAwait(false);
+            return batch.GroupBy(r => r.Category, StringComparer.Ordinal).ToDictionary(g => g.Key, g => g.Count(), StringComparer.Ordinal);
+        }
+
+        // Written before the apply so the record of what was attempted exists even if the apply fails.
+        if (_auditRecordIds)
+        {
+            await LogRecordIdsAsync(connection, batch, "IDs being processed", cancellationToken).ConfigureAwait(false);
+        }
+
+        return await ApplyBatchWithTransactionAsync(connection, batch, cancellationToken).ConfigureAwait(false);
+    }
+
+    private Task LogDeferredAsync(IDbConnection connection, TimeSpan elapsed, CancellationToken cancellationToken) =>
+        LogAsync(
+            connection,
+            $"Stopping {_cleanupName} early after {elapsed.TotalMinutes:N1} minutes; " +
+            "remaining records are deferred to the next scheduled invocation.",
+            AuditLogLevel.Warning,
+            cancellationToken);
 
     private async Task<IReadOnlyDictionary<string, int>> ApplyBatchWithTransactionAsync(
         IDbConnection connection, IReadOnlyList<TRecord> batch, CancellationToken cancellationToken)
