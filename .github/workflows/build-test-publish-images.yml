@@ -521,11 +521,17 @@ jobs:
       # action is needed to strip cache mounts before building.
       # --pull forces fresh base images: the floating dotnet/sdk:10.0 tag and any image cached on
       # the runner would otherwise bundle an older, vulnerable runtime into the self-contained Lambda.
+      # --platform, --provenance and --sbom keep the pushed image a single linux/amd64 manifest. Without
+      # them a builder can publish an OCI image index with extra attestation entries, which Amazon
+      # Inspector enhanced scanning reports as UnsupportedImageError.
       - name: Build container without publishing
         shell: bash
         run: |
           docker build \
             --pull \
+            --platform linux/amd64 \
+            --provenance=false \
+            --sbom=false \
             --file "${{ env.DOCKERFILE }}" \
             --tag "ptl-lambda-${{ matrix.component }}:${GITHUB_SHA}" \
             --label "org.opencontainers.image.revision=${GITHUB_SHA}" \
